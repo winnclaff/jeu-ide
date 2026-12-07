@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Garde — Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --wall:#3b4a5a; --wall-dark:#2c3744; --floor-corridor:#dfe6ea; --floor-room:#eaf3ea; --floor-soins:#eaf0fb;
+    --ink:#1f2937; --paper:#fffdf7; --accent:#4f6b43; --accent-dark:#3a512f; --danger:#9c4a33; --warn:#b08a3c;
+    --panel:#ffffff; --shadow:0 10px 30px rgba(20,30,40,.25);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:#1a2416;font-family:'Nunito',system-ui,sans-serif;color:var(--ink);overflow:hidden;}
+  #app{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;}
+  #scene{position:relative;line-height:0;}
+  canvas{display:block;background:#2b3a1f;border-radius:6px;box-shadow:var(--shadow);}
+  .pixel{font-family:'Press Start 2P',monospace;}
+
+  #hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;line-height:1.2;}
+  #hudLeft{display:flex;align-items:center;gap:8px;}
+  #hearts{display:flex;gap:3px;background:rgba(27,36,22,.60);padding:6px 9px;border-radius:9px;}
+  .heart{font-size:17px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5));}
+  .heart.lost{opacity:.22;}
+  #clockbox{background:rgba(27,36,22,.60);color:#eef0e2;padding:6px 11px;border-radius:9px;font-size:11px;text-align:right;}
+  #clockbox b{font-size:14px;}
+  #progress{background:rgba(27,36,22,.60);color:#eef0e2;padding:7px 11px;border-radius:9px;font-size:12px;font-weight:700;}
+  #reminder{position:absolute;bottom:12px;left:12px;max-width:230px;background:#b08a3c;color:#231c05;padding:9px 13px;border-radius:10px;font-size:12.5px;font-weight:700;line-height:1.35;box-shadow:var(--shadow);opacity:0;transform:translateY(6px);transition:all .2s;pointer-events:none;z-index:5;}
+  #reminder.show{opacity:1;transform:translateY(0);}
+  #hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(27,36,22,.78);color:#eef0e2;padding:7px 14px;border-radius:20px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap;}
+  #hint.show{opacity:1;}
+  #toast{position:absolute;top:60px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:10px;color:#fff;font-weight:700;font-size:13.5px;opacity:0;transition:all .25s;pointer-events:none;box-shadow:var(--shadow);white-space:nowrap;}
+  #toast.show{opacity:1;top:76px;}
+  #toast.ok{background:var(--accent);}
+  #toast.bad{background:var(--danger);}
+  #toast.info{background:#3a5a78;}
+
+  .overlay{position:absolute;inset:0;background:rgba(10,14,18,.6);display:flex;align-items:center;justify-content:center;z-index:50;}
+  .hidden{display:none !important;}
+  .modal{background:var(--panel);border-radius:14px;max-width:560px;width:92%;max-height:84vh;overflow-y:auto;padding:22px 24px;box-shadow:var(--shadow);}
+  .modal h2{margin:0 0 4px;font-size:19px;color:var(--accent-dark);}
+  .modal h3{margin:14px 0 6px;font-size:15px;color:var(--ink);}
+  .modal p{margin:6px 0;line-height:1.45;font-size:14.5px;}
+  .modal .sub{color:#667;font-size:13px;margin-top:-2px;}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;}
+  button{font-family:inherit;border:none;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;background:#e7ebee;color:var(--ink);transition:transform .05s;}
+  button:hover{filter:brightness(.97);}
+  button:active{transform:scale(.97);}
+  button.primary{background:var(--accent);color:#fff;}
+  button.danger{background:var(--danger);color:#fff;}
+  button.ghost{background:transparent;border:2px solid #d8dee2;}
+  button.kbfocus{outline:3px solid #4f6b43;outline-offset:2px;box-shadow:0 0 0 5px rgba(79,107,67,.20);}
+  .closeX{position:sticky;top:0;float:right;background:none;color:#889;font-size:18px;padding:2px 8px;}
+  .card{border:1px solid #e3e8ea;border-radius:10px;padding:12px 14px;margin:10px 0;background:#fbfbf9;}
+  .card b{color:var(--accent-dark);}
+  .tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:20px;background:#eef3ee;color:var(--accent-dark);margin-right:6px;}
+  .tag.warn{background:#fdf0da;color:#8a5a12;}
+  input[type=number], input[type=text]{font-family:inherit;font-size:15px;padding:8px 10px;border-radius:8px;border:2px solid #d8dee2;width:110px;}
+  .vitals-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;}
+  .vitals-grid div{background:#f4f7f4;border-radius:8px;padding:8px 10px;font-size:13.5px;}
+  .vitals-grid b{display:block;font-size:17px;}
+  .abn{color:var(--danger) !important;}
+  .banner{border-radius:10px;overflow:hidden;margin:2px 0 12px;background:linear-gradient(180deg,#eef2e6,#e2e8d4);border:1px solid #cdd6b8;}
+  .banner svg{display:block;width:100%;height:auto;}
+  .ultime{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0;}
+  .ultime .ucard{border:2px solid #cdd6b8;border-radius:10px;padding:10px 12px;background:#fbfdf6;text-align:center;}
+  .ultime .ucard .lab{font-size:11px;font-weight:800;color:#5c6a3e;text-transform:uppercase;letter-spacing:.3px;}
+  .ultime .ucard .grp{font-size:22px;font-weight:800;color:var(--ink);margin-top:4px;}
+  .concord{text-align:center;font-weight:800;padding:8px;border-radius:8px;margin:4px 0 10px;}
+  .concord.ok{background:#e4f0d8;color:#3a512f;}
+  .concord.ko{background:#f4ddd4;color:#9c4a33;}
+  #startScreen, #endScreen{position:absolute;inset:0;background:linear-gradient(160deg,#2b3a1f,#1a2416);display:flex;align-items:center;justify-content:center;z-index:60;color:#eef0e2;text-align:center;padding:20px;}
+  .startCard{max-width:560px;}
+  .startCard h1{font-size:22px;margin-bottom:6px;color:#cdd6b4;}
+  .startCard .byline{font-size:12.5px;color:#9db07a;margin:0 0 12px;}
+  .startCard .byline b{color:#c4d0a8;}
+  .startCard p{font-size:14.5px;line-height:1.6;color:#d6dec8;}
+  .startCard .disclaimer{font-size:12px;color:#8d9c70;border-top:1px solid #45542f;margin-top:14px;padding-top:10px;}
+  .footBtns{margin-top:18px;}
+  .errlist{text-align:left;font-size:13px;background:#1f2b17;border-radius:10px;padding:10px 14px;margin:14px 0;max-height:180px;overflow-y:auto;}
+  .errlist li{margin:4px 0;color:#f3d2cc;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scene">
+    <canvas id="game" width="640" height="448"></canvas>
+
+    <div id="hud">
+      <div id="hudLeft">
+        <div id="hearts"></div>
+        <div id="progress"><b id="progCount">0</b> / 3 patients</div>
+      </div>
+      <div id="clockbox">Garde de jour<br><b id="clockTime">08:00</b></div>
+    </div>
+
+    <div id="reminder"></div>
+    <div id="hint"></div>
+    <div id="toast"></div>
+  </div>
+
+  <div class="overlay hidden" id="modalLayer">
+    <div class="modal" id="modalBody"></div>
+  </div>
+
+  <div id="startScreen">
+    <div class="startCard">
+      <h1 class="pixel" style="font-size:16px;">SERVICE DE MÉDECINE INTERNE</h1>
+      <p class="byline">Un serious game créé par <b>@un_homme_en_blanc</b> · prototype en développement</p>
+      <p>Vous êtes étudiant·e en soins infirmiers. Trois patients vous attendent : prenez leurs constantes, préparez et vérifiez leurs traitements en salle de soins, puis administrez-les en chambre.</p>
+      <p>Chaque erreur vous coûte un cœur ❤ — deux pour une erreur grave. À vous de les éviter.</p>
+      <div class="row" style="justify-content:center;">
+        <span class="tag">↑ ↓ ← → ou Z Q S D : se déplacer</span>
+        <span class="tag">E : interagir</span>
+        <span class="tag">↑ ↓ ← → : choisir une option</span>
+        <span class="tag">Entrée / Espace : valider</span>
+        <span class="tag">Échap : fermer</span>
+      </div>
+      <div class="footBtns">
+        <button class="primary pixel" style="font-size:12px;padding:12px 20px;" id="btnStart">Prendre la garde</button>
+      </div>
+      <p class="disclaimer">Scénario, patients et posologies fictifs, simplifiés à des fins pédagogiques — ne reflètent pas des posologies réelles. Niveau 1 de médecine interne. D'autres services (oncologie, pneumologie, cardiologie...) arriveront dans les niveaux suivants.</p>
+    </div>
+  </div>
+
+  <div id="endScreen" class="hidden"></div>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------- CONFIG ---------- */
+const TILE = 32, COLS = 20, ROWS = 14;
+const LOGICAL_W = COLS*TILE, LOGICAL_H = ROWS*TILE;
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+// Supersample the backing store so vector strokes render fine and anti-aliased.
+const RES = Math.min(3, Math.max(2, Math.round(window.devicePixelRatio || 1) + 1));
+canvas.width = LOGICAL_W * RES;
+canvas.height = LOGICAL_H * RES;
+canvas.style.width = LOGICAL_W + 'px';
+canvas.style.height = LOGICAL_H + 'px';
+ctx.scale(RES, RES);
+ctx.imageSmoothingEnabled = true;
+ctx.lineJoin = 'round';
+ctx.lineCap = 'round';
+
+/* ---------- PALETTE (DA Game Boy gris-vert) ---------- */
+const GB = {
+  floorRoom:  '#cdd6b4',
+  floorCorr:  '#c0cba6',
+  floorSoins: '#c6cfae',
+  grid:       'rgba(42,58,34,.14)',
+  wall:       '#5c6e45',
+  wallTop:    'rgba(214,224,180,.18)',
+  wallBot:    'rgba(28,38,20,.22)',
+  wallEdge:   'rgba(28,38,20,.55)',
+  ink:        '#2b3a1f',
+  inkSoft:    'rgba(43,58,31,.5)',
+  frame:      '#7f8d5e',
+  frameDark:  '#5c6a3e',
+  panel:      '#dde3c6',
+  panelLine:  '#aab487',
+  tunic:      '#41602f',
+  tunicDark:  '#2b421d',
+  skin:       '#d9ceab',
+  skinLine:   '#b3a67e',
+  hair:       '#3a4a26',
+  bed:        '#b9c398',
+  bedDark:    '#8c9868',
+  pillow:     '#e6ebd2',
+  blanket:    '#b4c08e',
+  blanketDone:'#86a85c',
+  cross:      '#9c4a33',
+  vial1:      '#41602f',
+  vial2:      '#9c4a33',
+  vial3:      '#b08a3c',
+  doorLeaf:   '#8fa06a',
+  doorLeafLine:'#5c6a3e'
+};
+
+/* ---------- MAP ----------
+   0 = floor  1 = wall
+   Rooms (3 chambres top), corridor middle, salle de soins bottom.
+*/
+const mapRows = [
+ "####################",
+ "#.....#.....#.....##",
+ "#.....#.....#.....##",
+ "#.....#.....#.....##",
+ "#.....#.....#.....##",
+ "##..####..####..####",
+ "#..................#",
+ "#..................#",
+ "####....####........", // will fix below with door gap
+ "#..................#",
+ "#..................#",
+ "#..................#",
+ "#..................#",
+ "####################"
+];
+// fix row 8 to have proper wall with a door gap around col 9-10
+mapRows[8] = "########..##########";
+while(mapRows[8].length < COLS) mapRows[8]+="#";
+mapRows[8] = mapRows[8].slice(0,COLS);
+// ensure every row is exactly COLS long
+for(let i=0;i<mapRows.length;i++){
+  let r = mapRows[i];
+  if(r.length < COLS) r = r + "#".repeat(COLS - r.length);
+  mapRows[i] = r.slice(0,COLS);
+}
+
+function isWall(cx, cy){
+  if(cx<0||cy<0||cx>=COLS||cy>=ROWS) return true;
+  return mapRows[cy][cx] === '#';
+}
+function zoneOf(cx,cy){
+  if(cy<=4) return 'chambre';
+  if(cy>=9) return 'soins';
+  return 'couloir';
+}
+
+/* ---------- PATIENTS ---------- */
+function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+const BLOOD_GROUPS = ['A Rh+ (D+)','A Rh- (D-)','B Rh+ (D+)','O Rh+ (D+)','AB Rh+ (D+)'];
+
+const PATIENTS = [
+ { id:'A', nom:'Mme FABRE', age:48, chambre:1, bed:{x:3,y:2},
+   diagnostic:"Cholécystectomie par cœlioscopie (J1 post-opératoire)",
+   allergies:"Aucune connue",
+   plainte:"« J'ai encore un peu mal au ventre depuis hier, mais ça va mieux que ce matin. »",
+   norm:{fc:[60,100],fr:[12,20],spo2:[95,100],temp:[36.0,37.5]},
+   genVitals(){ return {fc:randInt(70,96), fr:randInt(14,19), spo2:randInt(95,99), temp:(36.3+Math.random()*1.3).toFixed(1), ta:"124/76"}; },
+   task:{
+     type:'calcul',
+     drug:"Céfazoline",
+     prescriptionText:"Céfazoline 1 g IV",
+     horaires:"8h – 14h – 20h (IV lente)",
+     prescripteur:"Dr. interne de garde",
+     prescriptionFull:"Céfazoline 1 g IV — 8h / 14h / 20h, IV lente, 48 h",
+     detailText:"Flacon reconstitué : 2 g pour 20 mL. Prescription : 1000 mg.",
+     question:"Combien de mL devez-vous prélever pour obtenir 1000 mg ?",
+     answer: 10, tolerance:0.5, unit:"mL",
+     explain:"Règle de 3 : (dose prescrite ÷ dose du flacon) × volume du flacon = (1000 ÷ 2000) × 20 = 10 mL."
+   }
+ },
+ { id:'B', nom:'M. KACED', age:33, chambre:2, bed:{x:9,y:2},
+   diagnostic:"Syndrome grippal, fièvre à 39°C mal tolérée",
+   allergies:"Aucune connue",
+   plainte:"« J'ai l'impression de brûler de l'intérieur, je suis épuisé... »",
+   norm:{fc:[60,100],fr:[12,20],spo2:[95,100],temp:[36.0,37.5]},
+   genVitals(){ return {fc:randInt(100,120), fr:randInt(20,26), spo2:randInt(93,97), temp:(38.7+Math.random()*0.6).toFixed(1), ta:"118/70"}; },
+   ppeChecked:false,
+   ppe:{
+     question:"Avant d'entrer, quelles précautions prendre pour un syndrome grippal (précautions \"gouttelettes\") ?",
+     options:[
+       {label:"Hygiène des mains + masque chirurgical", good:true},
+       {label:"Masque FFP2 + surblouse systématiques", good:false},
+       {label:"Aucune protection, la grippe ne se transmet pas facilement", good:false}
+     ],
+     explain:"Le syndrome grippal relève des précautions \"gouttelettes\" : hygiène des mains et masque chirurgical pour le soignant. Le FFP2 est réservé aux gestes générant des aérosols ou à des agents transmissibles par voie aérienne."
+   },
+   task:{
+     type:'voie',
+     drug:"Paracétamol",
+     prescriptionText:"Paracétamol 1 g, per os ou IV selon tolérance",
+     horaires:"si fièvre/douleur, max 1 g × 4/j (≥ 6 h d'intervalle)",
+     prescripteur:"Dr. interne de garde",
+     prescriptionFull:"Paracétamol 1 g — per os à privilégier, max 4 g/j, intervalle ≥ 6 h",
+     detailText:"Le patient est conscient, peut avaler et n'a pas de trouble digestif connu.",
+     question:"Quelle voie privilégier pour administrer ce paracétamol ?",
+     options:[
+       {label:"Per os — réserver l'IV en cas d'impossibilité ou d'urgence", good:true},
+       {label:"IV systématique, c'est plus rapide", good:false},
+       {label:"Attendre, le paracétamol n'est pas nécessaire ici", good:false}
+     ],
+     explain:"La voie orale est à privilégier chaque fois qu'elle est possible : moins invasive, moins coûteuse, moins risquée. L'IV se réserve à l'impossibilité digestive ou à l'urgence. Une fièvre à 39°C mal supportée justifie en revanche de traiter."
+   }
+ },
+ { id:'C', nom:'Mme TRAORÉ', age:24, chambre:3, bed:{x:15,y:2},
+   diagnostic:"Déglobulisation, hémoglobine à 8 g/dL, mal tolérée",
+   allergies:"Aucune connue",
+   plainte:"« On m'a dit que mon sang était \"trop pauvre\"... c'est grave ? »",
+   norm:{fc:[60,100],fr:[12,20],spo2:[95,100],temp:[36.0,37.5]},
+   genVitals(){ return {fc:randInt(95,116), fr:randInt(17,23), spo2:randInt(94,99), temp:(36.4+Math.random()*0.8).toFixed(1), ta:"104/64"}; },
+   groupePatient: BLOOD_GROUPS[0],
+   task:{
+     type:'voie',
+     drug:"Culot globulaire (CGR)",
+     prescriptionText:"Transfusion de 2 culots globulaires",
+     horaires:"ce matin — 1 culot sur ~1 h 30, surveillance rapprochée",
+     prescripteur:"Dr. interne de garde",
+     prescriptionFull:"2 CGR — à poser ce matin, 1 culot sur ~1 h 30, contrôle ultime obligatoire",
+     detailText:"Hémoglobine à 8 g/dL, mal tolérée cliniquement (tachycardie, fatigue).",
+     question:"La prescription de 2 CGR est-elle cohérente avec la situation ?",
+     options:[
+       {label:"Oui — un seuil plus haut que 7 g/dL se discute si mauvaise tolérance", good:true},
+       {label:"Non, il faut transfuser uniquement en dessous de 7 g/dL, sans exception", good:false},
+       {label:"Non, une supplémentation en fer suffit ici", good:false}
+     ],
+     explain:"Le seuil transfusionnel n'est pas une valeur absolue : il se discute selon la tolérance clinique, les comorbidités cardiovasculaires et le contexte. À 8 g/dL mal toléré, la transfusion est justifiée."
+   }
+ }
+];
+PATIENTS.forEach(p => { p.prepared=false; p.given=false; p.vitalsDone=false; p.vitals=null; p.vitalsAbnormal=null; p.givenAt=null; p.surveillanceDone=false; p.bell=false; });
+// Room 2 checkpoint: précautions gouttelettes avant d'entrer
+const CHECKPOINTS = { B: {x:9, y:5} };
+// Ouvertures (portes) : runs de cases sol dans un mur horizontal
+const DOORS = [
+  {cells:[[2,5],[3,5]], into:'up'},
+  {cells:[[8,5],[9,5]], into:'up'},
+  {cells:[[14,5],[15,5]], into:'up'},
+  {cells:[[8,8],[9,8]], into:'down'}
+];
+
+/* ---------- STATIONS (salle de soins) ---------- */
+const STATIONS = {
+  dossiers: {x:3, y:10, label:"Dossiers patients"},
+  prep:     {x:9, y:10, label:"Préparation des médicaments"},
+  pharma:   {x:15,y:10, label:"Pharmacie / armoire"}
+};
+
+/* ---------- GAME STATE ---------- */
+const state = {
+  hearts: 5,
+  errors: [],
+  player: { x:9, y:7, dir:'down' },
+  moving:false,
+  minutesPerTick: 6, // simulated clock speed
+  clockMinutes: 8*60,
+  started:false,
+  ended:false
+};
+
+function interactables(){
+  const list = [];
+  PATIENTS.forEach(p => list.push({x:p.bed.x, y:p.bed.y+1, type:'patient', ref:p}));
+  Object.keys(STATIONS).forEach(k => {
+    const s = STATIONS[k];
+    // the trigger tile IS the desk tile, so standing anywhere around it (including the
+    // tile just in front, where the player naturally arrives) activates it.
+    list.push({x:s.x, y:s.y, type:'station', key:k, ref:s});
+  });
+  return list;
+}
+
+/* ---------- RENDER HELPERS ---------- */
+// Rounded-rect path helper
+function rr(x,y,w,h,r){
+  r = Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function floorColor(cx,cy){
+  const z = zoneOf(cx,cy);
+  if(z==='chambre') return GB.floorRoom;
+  if(z==='soins') return GB.floorSoins;
+  return GB.floorCorr;
+}
+function drawFloorAndWalls(){
+  // floors first
+  for(let cy=0;cy<ROWS;cy++) for(let cx=0;cx<COLS;cx++){
+    if(isWall(cx,cy)) continue;
+    const x=cx*TILE, y=cy*TILE;
+    ctx.fillStyle = floorColor(cx,cy);
+    ctx.fillRect(x,y,TILE,TILE);
+  }
+  // fine floor grid
+  ctx.strokeStyle = GB.grid;
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  for(let cx=0;cx<=COLS;cx++){ ctx.moveTo(cx*TILE,0); ctx.lineTo(cx*TILE,LOGICAL_H); }
+  for(let cy=0;cy<=ROWS;cy++){ ctx.moveTo(0,cy*TILE); ctx.lineTo(LOGICAL_W,cy*TILE); }
+  ctx.stroke();
+  // walls
+  for(let cy=0;cy<ROWS;cy++) for(let cx=0;cx<COLS;cx++){
+    if(!isWall(cx,cy)) continue;
+    const x=cx*TILE, y=cy*TILE;
+    ctx.fillStyle = GB.wall;
+    ctx.fillRect(x,y,TILE,TILE);
+    ctx.fillStyle = GB.wallTop;
+    ctx.fillRect(x,y,TILE,2);
+    ctx.fillStyle = GB.wallBot;
+    ctx.fillRect(x,y+TILE-2,TILE,2);
+    ctx.strokeStyle = GB.wallEdge;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if(!isWall(cx,cy-1)){ ctx.moveTo(x+0.5,y+0.5); ctx.lineTo(x+TILE-0.5,y+0.5); }
+    if(!isWall(cx,cy+1)){ ctx.moveTo(x+0.5,y+TILE-0.5); ctx.lineTo(x+TILE-0.5,y+TILE-0.5); }
+    if(!isWall(cx-1,cy)){ ctx.moveTo(x+0.5,y+0.5); ctx.lineTo(x+0.5,y+TILE-0.5); }
+    if(!isWall(cx+1,cy)){ ctx.moveTo(x+TILE-0.5,y+0.5); ctx.lineTo(x+TILE-0.5,y+TILE-0.5); }
+    ctx.stroke();
+  }
+}
+function updateDoors(){
+  // automatic sliding doors : open when the player is on/next to the opening
+  DOORS.forEach(d => {
+    if(d._open === undefined) d._open = 0;
+    const row = d.cells[0][1];
+    const cols = d.cells.map(c => c[0]);
+    const near = cols.some(c => Math.abs(state.player.x - c) <= 1 && Math.abs(state.player.y - row) <= 1);
+    const target = near ? 1 : 0;
+    d._open += (target - d._open) * 0.22;
+    if(Math.abs(target - d._open) < 0.01) d._open = target;
+  });
+}
+function drawDoors(){
+  DOORS.forEach(d => {
+    const cells = d.cells;
+    const x0 = cells[0][0]*TILE, x1 = (cells[cells.length-1][0]+1)*TILE;
+    const row = cells[0][1];
+    const wy = row*TILE;
+    const span = x1 - x0;           // full opening (2 tiles)
+    const mid = x0 + span/2;
+    const open = d._open || 0;
+    // door jambs on the flanking wall tiles
+    ctx.fillStyle = GB.frameDark;
+    ctx.fillRect(x0-2, wy, 2, TILE);
+    ctx.fillRect(x1, wy, 2, TILE);
+    // recessed track across the opening (thin line through the wall centre)
+    ctx.strokeStyle = 'rgba(28,38,20,.35)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, wy+TILE/2); ctx.lineTo(x1, wy+TILE/2); ctx.stroke();
+    // two thin sliding leaves meeting at the centre, retracting into the jambs
+    const leafH = 9, ly = wy + TILE/2 - leafH/2;
+    const closedW = span/2 - 1;         // each leaf covers one tile when closed
+    const travel = closedW * open;       // how far each leaf has slid away
+    // left leaf slides left, right leaf slides right
+    const lLeafX = x0 + 1 - travel;
+    const rLeafX = mid + travel;
+    [[lLeafX],[rLeafX]].forEach(([lx]) => {
+      ctx.fillStyle = GB.doorLeaf;
+      rr(lx, ly, closedW, leafH, 2); ctx.fill();
+      ctx.strokeStyle = GB.doorLeafLine; ctx.lineWidth = 1; ctx.stroke();
+      // thin highlight groove
+      ctx.strokeStyle = 'rgba(230,235,210,.5)'; ctx.lineWidth = 0.6;
+      ctx.beginPath(); ctx.moveTo(lx+2, ly+leafH/2); ctx.lineTo(lx+closedW-2, ly+leafH/2); ctx.stroke();
+    });
+  });
+}
+function drawRoomLabels(){
+  ctx.fillStyle = GB.inkSoft;
+  ctx.font = '700 9px Nunito, sans-serif';
+  ctx.textAlign = 'center';
+  PATIENTS.forEach(p => {
+    ctx.fillText('CHAMBRE ' + p.chambre, (p.chambre===1?3.5:p.chambre===2?9.5:15.5)*TILE, 1.55*TILE);
+  });
+  ctx.fillText('SALLE DE SOINS', 9.5*TILE, 12.6*TILE);
+  ctx.textAlign = 'start';
+}
+function drawBed(p){
+  const x = p.bed.x*TILE, y = p.bed.y*TILE;
+  const bw = TILE*1.25, bh = TILE*1.45, bx = x - TILE*0.12, by = y - 5;
+  ctx.fillStyle = 'rgba(28,38,20,.12)';
+  rr(bx+2, by+4, bw, bh, 5); ctx.fill();
+  ctx.fillStyle = GB.bed;
+  rr(bx, by, bw, bh, 5); ctx.fill();
+  ctx.strokeStyle = GB.bedDark; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = GB.bedDark;
+  rr(bx, by, bw, 6, 3); ctx.fill();
+  ctx.fillStyle = GB.pillow;
+  rr(bx+4, by+7, bw-8, TILE*0.42, 3); ctx.fill();
+  ctx.strokeStyle=GB.panelLine; ctx.stroke();
+  // patient head
+  ctx.fillStyle = GB.skin;
+  ctx.beginPath(); ctx.arc(bx+bw/2, by+TILE*0.42, 7, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle=GB.skinLine; ctx.lineWidth=0.75; ctx.stroke();
+  // blanket
+  ctx.fillStyle = p.given ? GB.blanketDone : GB.blanket;
+  rr(bx+2, by+TILE*0.68, bw-4, bh-TILE*0.68-3, 4); ctx.fill();
+  ctx.strokeStyle = GB.bedDark; ctx.lineWidth=1; ctx.stroke();
+  ctx.strokeStyle = 'rgba(230,235,210,.55)'; ctx.lineWidth=0.75;
+  ctx.beginPath(); ctx.moveTo(bx+4, by+TILE*0.82); ctx.lineTo(bx+bw-4, by+TILE*0.82); ctx.stroke();
+  // status pips
+  let px = bx+bw-3;
+  if(p.given){ drawPip(px, by-4, GB.blanketDone); px-=9; }
+  if(p.vitalsDone){ drawPip(px, by-4, GB.frameDark); }
+  // call bell
+  if(p.bell){
+    const t = (Math.sin(Date.now()/160)*0.5+0.5);
+    ctx.save();
+    ctx.translate(bx+bw/2, by-14);
+    ctx.fillStyle = '#b08a3c';
+    ctx.globalAlpha = 0.55 + t*0.45;
+    ctx.beginPath();
+    ctx.arc(0,-1,5,Math.PI,0); ctx.lineTo(5,2); ctx.lineTo(-5,2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(0,3,1.6,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1; ctx.strokeStyle='#5c4a1e'; ctx.lineWidth=0.75; ctx.stroke();
+    ctx.restore();
+  }
+}
+function drawPip(x,y,color){
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(x,y,3.5,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#eef0e2'; ctx.lineWidth=0.75; ctx.stroke();
+}
+function drawStation(key, s){
+  const x = s.x*TILE, y = s.y*TILE;
+  ctx.fillStyle = GB.frame;
+  rr(x-4, y-11, TILE+8, TILE*0.95, 4); ctx.fill();
+  ctx.strokeStyle=GB.frameDark; ctx.lineWidth=1; ctx.stroke();
+  if(key==='dossiers'){
+    ctx.fillStyle = GB.panel;
+    rr(x+5, y-6, TILE-10, TILE*0.6, 2); ctx.fill();
+    ctx.strokeStyle=GB.panelLine; ctx.lineWidth=0.75; ctx.stroke();
+    ctx.strokeStyle=GB.tunic; ctx.lineWidth=1.25;
+    ctx.beginPath();
+    ctx.moveTo(x+9, y-1); ctx.lineTo(x+TILE-9, y-1);
+    ctx.moveTo(x+9, y+4); ctx.lineTo(x+TILE-9, y+4);
+    ctx.moveTo(x+9, y+9); ctx.lineTo(x+TILE-13, y+9);
+    ctx.stroke();
+  } else if(key==='prep'){
+    ctx.fillStyle = GB.panel;
+    rr(x+3, y+2, TILE-6, TILE*0.45, 2); ctx.fill();
+    ctx.strokeStyle=GB.panelLine; ctx.lineWidth=0.75; ctx.stroke();
+    const vials = [[x+8,GB.vial1,11],[x+15,GB.vial2,15],[x+22,GB.vial3,9]];
+    vials.forEach(([vx,col,h]) => {
+      ctx.fillStyle = col;
+      rr(vx, y+6-h, 4, h, 1.5); ctx.fill();
+      ctx.fillStyle='rgba(230,235,210,.5)';
+      rr(vx+0.8, y+8-h, 1.2, h-4, 0.6); ctx.fill();
+    });
+  } else {
+    ctx.fillStyle = GB.panel;
+    rr(x+2, y-13, TILE-4, TILE*1.05, 3); ctx.fill();
+    ctx.strokeStyle=GB.panelLine; ctx.lineWidth=1; ctx.stroke();
+    ctx.fillStyle=GB.cross;
+    const cxp = x+TILE/2, cyp = y-3;
+    rr(cxp-2, cyp-7, 4, 14, 1.5); ctx.fill();
+    rr(cxp-7, cyp-2, 14, 4, 1.5); ctx.fill();
+  }
+}
+
+function drawPlayer(){
+  const x = state.player.px, y = state.player.py;
+  const cx = x + TILE/2;
+  const dir = state.player.dir;
+  const bob = state.moving ? Math.sin(Date.now()/90)*1.1 : 0;
+  ctx.fillStyle = 'rgba(28,38,20,.18)';
+  ctx.beginPath(); ctx.ellipse(cx, y+TILE-3, 9, 3.5, 0, 0, Math.PI*2); ctx.fill();
+  const topY = y + 4 + bob;
+  // tunic
+  ctx.fillStyle = GB.tunic;
+  rr(cx-8, topY+10, 16, 15, 4); ctx.fill();
+  ctx.strokeStyle = GB.tunicDark; ctx.lineWidth = 1; ctx.stroke();
+  ctx.strokeStyle = GB.tunicDark; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx-3, topY+11); ctx.lineTo(cx, topY+15); ctx.lineTo(cx+3, topY+11); ctx.stroke();
+  // arms
+  ctx.fillStyle = GB.tunic;
+  rr(cx-10, topY+11, 4, 9, 2); ctx.fill();
+  rr(cx+6, topY+11, 4, 9, 2); ctx.fill();
+  // head
+  ctx.fillStyle = GB.skin;
+  ctx.beginPath(); ctx.arc(cx, topY+5, 7.5, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = GB.skinLine; ctx.lineWidth = 0.75; ctx.stroke();
+  // hair
+  ctx.fillStyle = GB.hair;
+  ctx.beginPath(); ctx.arc(cx, topY+3, 7.5, Math.PI*1.05, Math.PI*1.95); ctx.fill();
+  // face
+  ctx.fillStyle = GB.ink;
+  if(dir==='down'){
+    ctx.beginPath(); ctx.arc(cx-2.6, topY+5.5, 1, 0, Math.PI*2); ctx.arc(cx+2.6, topY+5.5, 1, 0, Math.PI*2); ctx.fill();
+  } else if(dir==='left'){
+    ctx.beginPath(); ctx.arc(cx-3, topY+5.5, 1, 0, Math.PI*2); ctx.fill();
+  } else if(dir==='right'){
+    ctx.beginPath(); ctx.arc(cx+3, topY+5.5, 1, 0, Math.PI*2); ctx.fill();
+  }
+  if(dir==='up'){
+    ctx.fillStyle = GB.hair;
+    ctx.beginPath(); ctx.arc(cx, topY+5, 7.2, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+function render(){
+  ctx.clearRect(0,0,LOGICAL_W,LOGICAL_H);
+  drawFloorAndWalls();
+  drawDoors();
+  drawRoomLabels();
+  PATIENTS.forEach(drawBed);
+  Object.keys(STATIONS).forEach(k => drawStation(k, STATIONS[k]));
+  drawPlayer();
+}
+
+/* ---------- MOVEMENT ---------- */
+state.player.px = state.player.x*TILE;
+state.player.py = state.player.y*TILE;
+state.player.targetX = state.player.px;
+state.player.targetY = state.player.py;
+
+const keys = {};
+state.focusIndex = 0;
+
+function overlayContainer(){
+  const start = document.getElementById('startScreen');
+  const end = document.getElementById('endScreen');
+  if(!start.classList.contains('hidden')) return start;
+  if(!end.classList.contains('hidden')) return end;
+  if(!modalLayer.classList.contains('hidden')) return modalBody;
+  return null;
+}
+function getActiveButtons(){
+  const c = overlayContainer();
+  if(!c) return [];
+  return Array.from(c.querySelectorAll('button')).filter(b => !b.disabled && b.offsetParent !== null);
+}
+function updateFocusHighlight(){
+  const btns = getActiveButtons();
+  btns.forEach(b => b.classList.remove('kbfocus'));
+  if(!btns.length) return;
+  if(state.focusIndex >= btns.length) state.focusIndex = btns.length - 1;
+  if(state.focusIndex < 0) state.focusIndex = 0;
+  btns[state.focusIndex].classList.add('kbfocus');
+  btns[state.focusIndex].scrollIntoView({block:'nearest'});
+}
+function moveFocus(delta){
+  const btns = getActiveButtons();
+  if(!btns.length) return;
+  state.focusIndex = ((state.focusIndex + delta) % btns.length + btns.length) % btns.length;
+  updateFocusHighlight();
+}
+function activateFocused(){
+  const btns = getActiveButtons();
+  if(!btns.length) return;
+  (btns[state.focusIndex] || btns[0]).click();
+}
+// re-focus the first option whenever the modal's content changes (new question, feedback shown, etc.)
+const focusObserver = new MutationObserver(() => {
+  if(!modalLayer.classList.contains('hidden')){ state.focusIndex = 0; updateFocusHighlight(); }
+});
+
+window.addEventListener('keydown', e => {
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+  keys[e.key.toLowerCase()] = true;
+  if(e.key === 'Escape') closeModal();
+  if(e.key.toLowerCase() === 'e') tryInteract();
+  const inOverlay = !!overlayContainer();
+  const ae = document.activeElement;
+  const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+  if(inOverlay && !isTyping){
+    if(e.key === 'ArrowDown' || e.key === 'ArrowRight') moveFocus(1);
+    else if(e.key === 'ArrowUp' || e.key === 'ArrowLeft') moveFocus(-1);
+    else if(e.key === 'Enter' || e.key === ' ') activateFocused();
+  }
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+function wantDir(){
+  if(keys['arrowup']||keys['z']) return 'up';
+  if(keys['arrowdown']||keys['s']) return 'down';
+  if(keys['arrowleft']||keys['q']||keys['arrowleft']) return 'left';
+  if(keys['arrowright']||keys['d']) return 'right';
+  return null;
+}
+
+function tryMove(){
+  if(state.moving || !state.started || state.ended || !modalLayer.classList.contains('hidden')) return;
+  const d = wantDir();
+  if(!d) return;
+  state.player.dir = d;
+  let nx = state.player.x, ny = state.player.y;
+  if(d==='up') ny--; else if(d==='down') ny++; else if(d==='left') nx--; else nx++;
+  if(isWall(nx,ny)) return;
+  const patB = PATIENTS.find(p => p.id==='B');
+  const cp = CHECKPOINTS.B;
+  if(nx===cp.x && ny===cp.y && !patB.ppeChecked){
+    openPpeModal(patB);
+    return;
+  }
+  state.player.x = nx; state.player.y = ny;
+  state.player.targetX = nx*TILE; state.player.targetY = ny*TILE;
+  state.moving = true;
+}
+
+function updateMove(){
+  if(!state.moving) return;
+  const speed = 2;
+  let dx = state.player.targetX - state.player.px;
+  let dy = state.player.targetY - state.player.py;
+  if(Math.abs(dx) <= speed) state.player.px = state.player.targetX; else state.player.px += Math.sign(dx)*speed;
+  if(Math.abs(dy) <= speed) state.player.py = state.player.targetY; else state.player.py += Math.sign(dy)*speed;
+  if(state.player.px === state.player.targetX && state.player.py === state.player.targetY) state.moving = false;
+}
+
+/* ---------- INTERACTION ---------- */
+function nearestInteractable(){
+  const list = interactables();
+  for(const it of list){
+    const d = Math.abs(it.x - state.player.x) + Math.abs(it.y - state.player.y);
+    if(d <= 1) return it;
+  }
+  return null;
+}
+function updateHint(){
+  const it = nearestInteractable();
+  const hint = document.getElementById('hint');
+  if(it && state.started && !state.ended){
+    hint.textContent = 'E — ' + (it.type==='patient' ? ('Interagir avec ' + it.ref.nom) : it.ref.label);
+    hint.classList.add('show');
+  } else hint.classList.remove('show');
+}
+function tryInteract(){
+  if(!state.started || state.ended) return;
+  if(!modalLayer.classList.contains('hidden')) return;
+  const it = nearestInteractable();
+  if(!it) return;
+  if(it.type==='patient') openPatientModal(it.ref);
+  else if(it.key==='dossiers') openDossiersModal();
+  else if(it.key==='prep') openPrepModal();
+  else if(it.key==='pharma') openToast("Armoire verrouillée — passez par la préparation des médicaments.", 'info');
+}
+
+/* ---------- MODALS ---------- */
+const modalLayer = document.getElementById('modalLayer');
+const modalBody = document.getElementById('modalBody');
+focusObserver.observe(modalBody, {childList:true, subtree:true});
+function openModal(html){
+  modalBody.innerHTML = '<button class="closeX" onclick="window.__closeModal()">✕</button>' + html;
+  modalLayer.classList.remove('hidden');
+  state.focusIndex = 1; // skip the ✕ close button by default
+  updateFocusHighlight();
+}
+function closeModal(){ modalLayer.classList.add('hidden'); modalBody.innerHTML=''; }
+window.__closeModal = closeModal;
+
+/* ---------- AMBIANCES (SVG) ---------- */
+function cartBanner(){
+  // chariot de soin vu de 3/4 : plateau + 2 flacons + 1 seringue
+  return `<div class="banner"><svg viewBox="0 0 520 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Chariot de soins">
+    <rect x="0" y="0" width="520" height="150" fill="none"/>
+    <!-- chariot -->
+    <rect x="120" y="70" width="280" height="14" rx="4" fill="#9aa876"/>
+    <rect x="128" y="84" width="264" height="40" rx="4" fill="#c3cf9f"/>
+    <rect x="128" y="96" width="264" height="2" fill="#aab487"/>
+    <rect x="128" y="110" width="264" height="2" fill="#aab487"/>
+    <line x1="150" y1="124" x2="150" y2="142" stroke="#7f8d5e" stroke-width="5" stroke-linecap="round"/>
+    <line x1="370" y1="124" x2="370" y2="142" stroke="#7f8d5e" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="150" cy="144" r="5" fill="#5c6a3e"/><circle cx="370" cy="144" r="5" fill="#5c6a3e"/>
+    <!-- flacon 1 -->
+    <rect x="180" y="32" width="34" height="46" rx="5" fill="#dfe8cf" stroke="#9aa876" stroke-width="2"/>
+    <rect x="186" y="40" width="22" height="32" rx="3" fill="#b7472f" opacity="0.8"/>
+    <rect x="188" y="26" width="18" height="8" rx="2" fill="#8a97a3"/>
+    <!-- flacon 2 (bouteille) -->
+    <rect x="236" y="22" width="30" height="56" rx="6" fill="#e6ebd8" stroke="#9aa876" stroke-width="2"/>
+    <rect x="241" y="44" width="20" height="30" rx="3" fill="#8bb0d8" opacity="0.75"/>
+    <rect x="245" y="12" width="12" height="12" rx="2" fill="#8a97a3"/>
+    <!-- seringue -->
+    <g transform="translate(292,40) rotate(12)">
+      <rect x="0" y="6" width="70" height="12" rx="3" fill="#eef2e6" stroke="#9aa876" stroke-width="2"/>
+      <rect x="4" y="9" width="40" height="6" rx="2" fill="#b7472f" opacity="0.5"/>
+      <rect x="70" y="4" width="10" height="16" rx="2" fill="#c3cf9f" stroke="#9aa876" stroke-width="1.5"/>
+      <line x1="-16" y1="12" x2="0" y2="12" stroke="#8a97a3" stroke-width="2"/>
+    </g>
+  </svg></div>`;
+}
+function bloodBagBanner(){
+  // pied à perfusion avec poche de CGR + tubulure (ambiance transfusion)
+  return `<div class="banner"><svg viewBox="0 0 520 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Poche de transfusion sur pied">
+    <line x1="90" y1="14" x2="90" y2="140" stroke="#8a97a3" stroke-width="5" stroke-linecap="round"/>
+    <line x1="90" y1="18" x2="150" y2="18" stroke="#8a97a3" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="70" cy="142" r="5" fill="#5c6a3e"/><circle cx="110" cy="142" r="5" fill="#5c6a3e"/>
+    <!-- poche -->
+    <path d="M140 30 h54 a6 6 0 0 1 6 6 v58 a16 16 0 0 1 -16 16 h-34 a16 16 0 0 1 -16 -16 v-58 a6 6 0 0 1 6 -6 z" fill="#a33a2a" stroke="#7a2a1e" stroke-width="2"/>
+    <rect x="150" y="38" width="44" height="22" rx="3" fill="#eef2e6" opacity="0.92"/>
+    <line x1="156" y1="45" x2="188" y2="45" stroke="#7a2a1e" stroke-width="2"/>
+    <line x1="156" y1="52" x2="180" y2="52" stroke="#7a2a1e" stroke-width="2"/>
+    <rect x="160" y="22" width="20" height="10" rx="2" fill="#8a97a3"/>
+    <!-- tubulure + chambre compte-gouttes -->
+    <path d="M167 110 q0 20 20 24 q40 8 40 40" fill="none" stroke="#b7472f" stroke-width="2.5"/>
+    <rect x="178" y="112" width="12" height="20" rx="3" fill="#eef2e6" stroke="#9aa876" stroke-width="1.5"/>
+    <circle cx="184" cy="122" r="2" fill="#a33a2a"/>
+  </svg></div>`;
+}
+
+function openDossiersModal(){
+  let html = '<h2>📋 Dossiers patients</h2><p class="sub">Chambres 1 à 3</p>';
+  PATIENTS.forEach(p => {
+    html += `<div class="card">
+      <b>${p.nom}</b> — ${p.age} ans — Chambre ${p.chambre}<br>
+      <span class="tag">Diagnostic</span> ${p.diagnostic}<br>
+      <span class="tag warn">Allergies</span> ${p.allergies}<br>
+      <span class="tag">Prescription</span> ${p.task.prescriptionText}<br>
+      <span class="tag">Horaires</span> ${p.task.horaires || '—'} <span class="sub">(${p.task.prescripteur || 'médecin'})</span>
+      ${p.prepared ? '<br><span style="color:#3a512f;font-weight:700;">✓ Traitement préparé</span>' : ''}
+      ${p.given ? '<br><span style="color:#3a512f;font-weight:700;">✓ Traitement administré</span>' : ''}
+    </div>`;
+  });
+  openModal(html);
+}
+
+function openPrepModal(){
+  let html = '<h2>💊 Préparation des médicaments</h2><p class="sub">Choisissez un patient pour préparer son traitement.</p><div class="row">';
+  PATIENTS.forEach(p => {
+    html += `<button class="${p.prepared ? 'ghost' : 'primary'}" ${p.prepared?'disabled':''} onclick="window.__openTask('${p.id}')">${p.nom.split(' ').slice(-1)[0]} ${p.prepared ? '✓' : ''}</button>`;
+  });
+  html += '</div>';
+  openModal(html);
+}
+
+function openPpeModal(p){
+  const q = p.ppe;
+  const body = `<h2>😷 Entrée en chambre ${p.chambre}</h2>
+    <p class="sub">${p.diagnostic}</p>
+    <h3>${q.question}</h3>
+    <div class="row" id="ppeRow">${q.options.map((o,i) => `<button class="ghost" onclick="window.__checkPpe('${p.id}',${i})">${o.label}</button>`).join('')}</div>
+    <div id="ppeFeedback"></div>`;
+  openModal(body);
+}
+window.__checkPpe = (id, idx) => {
+  const p = PATIENTS.find(x => x.id===id);
+  const q = p.ppe;
+  const fb = document.getElementById('ppeFeedback');
+  p.ppeChecked = true;
+  document.getElementById('ppeRow').querySelectorAll('button').forEach(b => b.disabled = true);
+  if(q.options[idx].good){
+    fb.innerHTML = `<p style="color:#2f7d6b;font-weight:700;">✓ Bonne protection — ${q.explain}</p><button class="primary" onclick="window.__closeModal()">Entrer dans la chambre</button>`;
+  } else {
+    loseHeart(`Mauvaise protection avant d'entrer chez ${p.nom}.`);
+    fb.innerHTML = `<p style="color:#c0392b;font-weight:700;">✗ Incorrect. ${q.explain}</p><button class="ghost" onclick="window.__closeModal()">Entrer quand même</button>`;
+  }
+};
+window.__openTask = (id) => {
+  const p = PATIENTS.find(x => x.id===id);
+  const t = p.task;
+  const banner = (p.id === 'C') ? bloodBagBanner() : cartBanner();
+  let body = `<h2>💊 ${p.nom} — ${t.drug}</h2>
+    ${banner}
+    <p class="sub">${t.prescriptionText}${t.horaires ? ' · <b>'+t.horaires+'</b>' : ''}</p>
+    <p>${t.detailText}</p>
+    <h3>${t.question}</h3>`;
+  if(t.type==='calcul'){
+    body += `<form class="row" onsubmit="event.preventDefault();window.__checkCalc('${id}')"><input type="number" step="0.1" id="calcInput" placeholder="mL" autofocus><button type="submit" class="primary">Valider</button></form>
+      <div id="calcFeedback"></div>`;
+  } else {
+    body += '<div class="row" id="optRow">' + t.options.map((o,i) => `<button class="ghost" onclick="window.__checkOpt('${id}',${i})">${o.label}</button>`).join('') + '</div><div id="optFeedback"></div>';
+  }
+  openModal(body);
+  if(t.type==='calcul'){
+    const inp = document.getElementById('calcInput');
+    if(inp) setTimeout(() => inp.focus(), 0);
+  }
+};
+window.__checkCalc = (id) => {
+  const p = PATIENTS.find(x => x.id===id);
+  const t = p.task;
+  const val = parseFloat(document.getElementById('calcInput').value);
+  const fb = document.getElementById('calcFeedback');
+  if(isNaN(val)){ fb.innerHTML = '<p style="color:#c0392b;">Entrez une valeur.</p>'; return; }
+  if(Math.abs(val - t.answer) <= t.tolerance){
+    fb.innerHTML = `<p style="color:#2f7d6b;font-weight:700;">✓ Correct — ${t.explain}</p><button class="primary" onclick="window.__closeModal()">Retourner au chariot</button>`;
+    p.prepared = true;
+    openToast('Préparation validée pour ' + p.nom, 'ok');
+    refreshProgress();
+  } else {
+    loseHeart(`Erreur de calcul pour ${p.nom} (${t.drug}) : réponse donnée ${val} mL au lieu de ${t.answer} mL.`);
+    fb.innerHTML = `<p style="color:#c0392b;font-weight:700;">✗ Incorrect. ${t.explain}</p><p class="sub">Réessayez.</p>`;
+  }
+};
+window.__checkOpt = (id, idx) => {
+  const p = PATIENTS.find(x => x.id===id);
+  const t = p.task;
+  const fb = document.getElementById('optFeedback');
+  if(t.options[idx].good){
+    fb.innerHTML = `<p style="color:#2f7d6b;font-weight:700;">✓ Correct — ${t.explain}</p><button class="primary" onclick="window.__closeModal()">Retourner au chariot</button>`;
+    p.prepared = true;
+    openToast('Préparation validée pour ' + p.nom, 'ok');
+    refreshProgress();
+    document.getElementById('optRow').querySelectorAll('button').forEach(b => b.disabled = true);
+  } else {
+    loseHeart(`Erreur de vérification pour ${p.nom} (${t.drug}).`);
+    fb.innerHTML = `<p style="color:#c0392b;font-weight:700;">✗ Incorrect. ${t.explain}</p><p class="sub">Réessayez.</p>`;
+  }
+};
+
+function normsTable(p){
+  return `<div class="card" style="margin-top:8px;"><b>Valeurs normales de référence</b><br>
+    FC : ${p.norm.fc[0]}–${p.norm.fc[1]}/min · FR : ${p.norm.fr[0]}–${p.norm.fr[1]}/min<br>
+    SpO2 : ≥ ${p.norm.spo2[0]}% · Température : ${p.norm.temp[0].toFixed(1)}–${p.norm.temp[1].toFixed(1)}°C</div>`;
+}
+function openPatientModal(p){
+  const surveillanceDue = p.given && !p.surveillanceDone;
+  let html = `<h2>🛏️ ${p.nom}</h2><p class="sub">Chambre ${p.chambre} — ${p.age} ans</p>
+    <div class="row">
+      <button class="ghost" onclick="window.__takeVitals('${p.id}')">${p.vitalsDone ? '✓ Constantes prises' : 'Prendre les constantes'}</button>
+      <button class="${p.prepared && !p.given ? 'primary' : 'ghost'}" ${(!p.prepared || p.given) ? 'disabled' : ''} onclick="window.__giveMed('${p.id}')">${p.given ? '✓ Traitement administré' : 'Administrer le traitement'}</button>
+      ${p.given ? `<button class="${surveillanceDue?'primary':'ghost'}" onclick="window.__surveillance('${p.id}')">${p.surveillanceDone ? '✓ Surveillance faite' : 'Surveillance post-acte'}</button>` : ''}
+      <button class="ghost" onclick="window.__talk('${p.id}')">Interroger le patient</button>
+    </div>
+    <div id="patientBody"></div>`;
+  openModal(html);
+}
+function renderVitals(p, v){
+  const cls = (val, range) => (val < range[0] || val > range[1]) ? 'abn' : '';
+  return `<div class="vitals-grid">
+      <div>FC <b class="${cls(v.fc,p.norm.fc)}">${v.fc}/min</b></div>
+      <div>FR <b class="${cls(v.fr,p.norm.fr)}">${v.fr}/min</b></div>
+      <div>SpO2 <b class="${cls(v.spo2,p.norm.spo2)}">${v.spo2}%</b></div>
+      <div>Température <b class="${cls(parseFloat(v.temp),p.norm.temp)}">${v.temp}°C</b></div>
+      <div>TA <b>${v.ta}</b></div>
+    </div>`;
+}
+window.__takeVitals = (id) => {
+  const p = PATIENTS.find(x => x.id===id);
+  if(!p.vitals) p.vitals = p.genVitals();
+  const v = p.vitals;
+  const abn = (v.fc < p.norm.fc[0] || v.fc > p.norm.fc[1] || v.fr < p.norm.fr[0] || v.fr > p.norm.fr[1] || v.spo2 < p.norm.spo2[0] || v.spo2 > p.norm.spo2[1] || parseFloat(v.temp) < p.norm.temp[0] || parseFloat(v.temp) > p.norm.temp[1]);
+  p.vitalsAbnormal = abn;
+  const body = document.getElementById('patientBody');
+  body.innerHTML = renderVitals(p, v) + (p.vitalsDone ? '' : `<h3>Ces constantes vous paraissent-elles normales ?</h3>
+    <div class="row">
+      <button class="ghost" onclick="window.__quizVitals('${id}', false)">Toutes dans les normes</button>
+      <button class="ghost" onclick="window.__quizVitals('${id}', true)">Au moins une anormale</button>
+    </div>
+    <div id="vitalsFeedback"></div>`);
+};
+// saidAbnormal = ce que le joueur affirme : true = « au moins une anormale »
+window.__quizVitals = (id, saidAbnormal) => {
+  const p = PATIENTS.find(x => x.id===id);
+  const fb = document.getElementById('vitalsFeedback');
+  if(saidAbnormal === p.vitalsAbnormal){
+    p.vitalsDone = true;
+    fb.innerHTML = `<p style="color:#3a512f;font-weight:700;">✓ Bonne lecture — constantes notées au dossier.${p.vitalsAbnormal?' Pensez à transmettre les valeurs anormales.':''}</p>`;
+    openToast('Constantes notées pour ' + p.nom, 'ok');
+    refreshProgress();
+  } else {
+    loseHeart(`Mauvaise lecture des constantes de ${p.nom}.`);
+    fb.innerHTML = `<p style="color:#9c4a33;font-weight:700;">✗ Incorrect. Comparez chaque valeur aux normes avant de conclure.</p>${normsTable(p)}<p class="sub">Réessayez.</p>`;
+  }
+};
+window.__surveillance = (id) => {
+  const p = PATIENTS.find(x => x.id===id);
+  const body = document.getElementById('patientBody');
+  p.vitals = p.genVitals();
+  p.surveillanceDone = true;
+  clearReminder(id);
+  body.innerHTML = `<h3>Surveillance post-administration</h3>` + renderVitals(p, p.vitals) +
+    `<p style="color:#2f7d6b;font-weight:700;">✓ Surveillance tracée. Toute aggravation doit être transmise sans délai.</p>
+     <button class="primary" onclick="window.__closeModal()">OK</button>`;
+  refreshProgress();
+};
+window.__giveMed = (id) => {
+  const p = PATIENTS.find(x => x.id===id);
+  const body = document.getElementById('patientBody');
+  if(p.id === 'C'){
+    const match = Math.random() < 0.7;
+    const poche = match ? p.groupePatient : BLOOD_GROUPS.filter(g => g !== p.groupePatient)[randInt(0, BLOOD_GROUPS.length-2)];
+    p._pocheGroupe = poche; p._pocheMatch = match;
+    body.innerHTML = `<h3>Contrôle ultime pré-transfusionnel</h3>
+      ${bloodBagBanner()}
+      <p class="sub">Au lit du patient, comparez le groupe de la carte à celui de la poche. Les deux doivent être identiques.</p>
+      <div class="ultime">
+        <div class="ucard"><div class="lab">Carte de groupe · patiente</div><div class="grp">${p.groupePatient}</div></div>
+        <div class="ucard"><div class="lab">Étiquette poche · CGR</div><div class="grp">${poche}</div></div>
+      </div>
+      <div class="row">
+        <button class="primary" onclick="window.__confirmTransfusion('${id}', true)">Concordance OK — transfuser</button>
+        <button class="danger" onclick="window.__confirmTransfusion('${id}', false)">Discordance — ne pas transfuser, alerter</button>
+      </div>
+      <div id="medFeedback"></div>`;
+    return;
+  }
+  body.innerHTML = `<h3>Vérification avant administration</h3>
+    <p>Bracelet patient : <b>${p.nom.toUpperCase()}</b> — Prescription : <b>${p.nom.toUpperCase()}</b>, ${p.task.drug}.</p>
+    <div class="row">
+      <button class="primary" onclick="window.__confirmMed('${id}', true)">Identité confirmée — administrer</button>
+      <button class="danger" onclick="window.__confirmMed('${id}', false)">Annuler, je ne suis pas sûr·e</button>
+    </div>
+    <div id="medFeedback"></div>`;
+};
+window.__confirmTransfusion = (id, decidedToTransfuse) => {
+  const p = PATIENTS.find(x => x.id===id);
+  const fb = document.getElementById('medFeedback');
+  const correctAction = p._pocheMatch; // should transfuse only if match
+  if(decidedToTransfuse === correctAction){
+    if(decidedToTransfuse){
+      p.given = true; p.givenAt = state.clockMinutes;
+      fb.innerHTML = '<p style="color:#2f7d6b;font-weight:700;">✓ Concordance vérifiée — transfusion réalisée et tracée. Surveillance rapprochée les 15 premières minutes.</p><button class="primary" onclick="window.__closeModal()">OK</button>';
+      openToast('Transfusion réalisée pour ' + p.nom, 'ok');
+      refreshProgress();
+      checkWin();
+    } else {
+      fb.innerHTML = '<p style="color:#2f7d6b;font-weight:700;">✓ Bon réflexe — discordance détectée, poche non administrée. Prévenez le médecin et l\'EFS, une nouvelle poche doit être vérifiée.</p><button class="ghost" onclick="window.__giveMed(\'C\')">Récupérer une nouvelle poche</button>';
+    }
+  } else {
+    loseHeart(decidedToTransfuse
+      ? `GRAVE : transfusion lancée malgré une discordance de groupe pour ${p.nom} — risque d'accident transfusionnel.`
+      : `Transfusion refusée à tort alors que les groupes concordaient pour ${p.nom}.`,
+      decidedToTransfuse ? 2 : 1);
+    fb.innerHTML = '<p style="color:#c0392b;font-weight:700;">✗ Erreur de contrôle. En cas de doute ou de discordance, on ne transfuse jamais et on alerte.</p><button class="ghost" onclick="window.__giveMed(\'C\')">Reprendre le contrôle</button>';
+  }
+};
+window.__confirmMed = (id, confirmed) => {
+  const p = PATIENTS.find(x => x.id===id);
+  const fb = document.getElementById('medFeedback');
+  if(confirmed){
+    p.given = true; p.givenAt = state.clockMinutes;
+    fb.innerHTML = '<p style="color:#2f7d6b;font-weight:700;">✓ Traitement administré et tracé dans le dossier.</p><button class="primary" onclick="window.__closeModal()">OK</button>';
+    openToast('Traitement administré à ' + p.nom, 'ok');
+    refreshProgress();
+    checkWin();
+  } else {
+    fb.innerHTML = '<p class="sub">Bonne prudence — revenez quand vous êtes prêt·e.</p>';
+  }
+};
+window.__talk = (id) => {
+  const p = PATIENTS.find(x => x.id===id);
+  const body = document.getElementById('patientBody');
+  if(p.bell){
+    p.bell = false;
+    clearReminder(id);
+    body.innerHTML = `<div class="card">🔔 ${p.bellMsg || p.plainte}</div><p style="color:#2f7d6b;font-weight:700;">✓ Vous avez répondu à l'appel du patient.</p>`;
+    openToast('Appel pris en charge', 'ok');
+  } else {
+    body.innerHTML = `<div class="card">${p.plainte}</div>`;
+  }
+};
+
+/* ---------- SCORE / FLOW ---------- */
+function renderHearts(){
+  const el = document.getElementById('hearts');
+  el.innerHTML = '';
+  for(let i=0;i<5;i++){
+    const s = document.createElement('span');
+    s.className = 'heart' + (i < state.hearts ? '' : ' lost');
+    s.textContent = '❤';
+    el.appendChild(s);
+  }
+}
+function loseHeart(reason, severity){
+  severity = severity || 1;
+  state.hearts = Math.max(0, state.hearts - severity);
+  state.errors.push(reason);
+  renderHearts();
+  openToast(severity >= 2 ? 'Erreur grave — 2 cœurs perdus' : 'Erreur — un cœur perdu', 'bad');
+  if(state.hearts <= 0) setTimeout(() => endGame(false), 500);
+}
+/* ---------- REMINDER (surveillance post-acte) ---------- */
+function showReminder(text){
+  const el = document.getElementById('reminder');
+  el.textContent = '💭 ' + text;
+  el.classList.add('show');
+}
+function clearReminder(id){
+  // hide only if no other patient still needs surveillance
+  const stillDue = PATIENTS.some(p => p.given && !p.surveillanceDone && p.givenAt != null && (state.clockMinutes - p.givenAt) >= 60);
+  if(!stillDue) document.getElementById('reminder').classList.remove('show');
+}
+function checkSurveillanceReminders(){
+  const due = PATIENTS.filter(p => p.given && !p.surveillanceDone && p.givenAt != null && (state.clockMinutes - p.givenAt) >= 60);
+  if(due.length){
+    showReminder("J'ai l'impression d'avoir oublié quelque chose depuis un moment...");
+  }
+}
+function refreshProgress(){
+  const done = PATIENTS.filter(p => p.given && p.vitalsDone).length;
+  document.getElementById('progCount').textContent = done;
+}
+function checkWin(){
+  const done = PATIENTS.every(p => p.given && p.vitalsDone);
+  if(done) setTimeout(() => endGame(true), 400);
+}
+
+let toastTimer = null;
+function openToast(msg, type){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = type; }, 2200);
+}
+
+function endGame(won){
+  state.ended = true;
+  const end = document.getElementById('endScreen');
+  end.classList.remove('hidden');
+  const errHtml = state.errors.length ? ('<ul class="errlist">' + state.errors.map(e => '<li>'+e+'</li>').join('') + '</ul>') : '<p>Aucune erreur — sans-faute !</p>';
+  end.innerHTML = `<div class="startCard">
+    <h1 class="pixel" style="font-size:15px;color:${won?'#c4d0a8':'#d8a08c'};">${won ? 'FIN DE GARDE — SERVICE ASSURÉ' : 'GARDE INTERROMPUE'}</h1>
+    <p>${won ? 'Les trois patients ont été pris en charge.' : 'Vous avez perdu vos 5 cœurs avant la fin de la prise en charge.'}</p>
+    <p>Cœurs restants : ${state.hearts} / 5</p>
+    <h3 style="color:#d6dee2;">Journal des erreurs</h3>
+    ${errHtml}
+    <div class="footBtns"><button class="primary pixel" style="font-size:12px;padding:12px 20px;" onclick="location.reload()">Reprendre la garde</button></div>
+  </div>`;
+  state.focusIndex = 0;
+  updateFocusHighlight();
+}
+
+/* ---------- CLOCK ---------- */
+function fmtClock(min){
+  const h = Math.floor(min/60)%24, m = min%60;
+  return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+}
+setInterval(() => {
+  if(!state.started || state.ended) return;
+  state.clockMinutes += state.minutesPerTick;
+  document.getElementById('clockTime').textContent = fmtClock(state.clockMinutes);
+  checkSurveillanceReminders();
+  maybeRingBell();
+}, 4000);
+
+/* ---------- SONNETTES (ponctuelles, non pénalisantes) ---------- */
+function maybeRingBell(){
+  // at most one active bell at a time; ~10% chance each tick, once things are underway
+  if(PATIENTS.some(p => p.bell)) return;
+  if(state.clockMinutes < 8*60 + 30) return; // leave the player a calm start
+  if(Math.random() > 0.10) return;
+  const candidates = PATIENTS.filter(p => !p.given);
+  if(!candidates.length) return;
+  const p = candidates[randInt(0, candidates.length-1)];
+  p.bell = true;
+  p.bellMsg = pickBellMsg();
+  openToast(`🔔 ${p.nom} sonne (chambre ${p.chambre})`, 'info');
+}
+function pickBellMsg(){
+  const msgs = [
+    "« Je peux avoir un verre d'eau s'il vous plaît ? »",
+    "« J'aimerais aller aux toilettes, pouvez-vous m'aider ? »",
+    "« Je ne retrouve plus ma sonnette... ah si, la voilà. »",
+    "« Est-ce que mon résultat est arrivé ? »",
+    "« J'ai un peu froid, auriez-vous une couverture ? »"
+  ];
+  return msgs[randInt(0, msgs.length-1)];
+}
+
+/* ---------- MAIN LOOP ---------- */
+function loop(){
+  tryMove();
+  updateMove();
+  updateDoors();
+  updateHint();
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* ---------- START ---------- */
+renderHearts();
+updateFocusHighlight();
+document.getElementById('btnStart').addEventListener('click', () => {
+  document.getElementById('startScreen').classList.add('hidden');
+  state.started = true;
+});
+loop();
+
+})();
+</script>
+</body>
+</html>
