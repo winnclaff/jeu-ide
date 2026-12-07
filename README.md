@@ -3,7 +3,7 @@
 Mini-jeu de gestion de service infirmier (médecine interne), vu du dessus, DA Game Boy gris-vert.
 Créé par @un_homme_en_blanc (UHEB). Prototype en développement.
 
-**Jouer en ligne :** https://silver-lokum-708d0b.netlify.app/
+**Jouer en ligne :** https://jeu-ide-uheb.netlify.app/
 
 Le jeu est **un seul fichier autonome** : `index.html` (code + styles + graphismes inclus).
 Aucun serveur ni installation : il suffit de l'ouvrir dans un navigateur.
